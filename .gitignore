@@ -1,0 +1,39 @@
+# Virtual env
+venv/
+.venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Modeles generes
+model.joblib
+scaler.joblib
+*.joblib
+*.pkl
+
+# Tests
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Secrets
+.env
+*.pem
+credentials.json
+
+# Prefect
+.prefect/
+
+# Logs / temp
+*.log
+tmp_clone/
