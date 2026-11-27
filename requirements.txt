@@ -1,0 +1,15 @@
+numpy
+pandas
+scikit-learn
+jupyter
+mlflow
+fastapi
+uvicorn
+joblib
+httpx
+uvicorn
+pytest
+bandit
+flake8
+black
+prefect
