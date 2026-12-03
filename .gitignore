@@ -1,39 +1,29 @@
-# Virtual env
+# virtual environment
 venv/
 .venv/
 env/
 
-# Python
+# python cache
 __pycache__/
-*.py[cod]
-*.egg-info/
-dist/
-build/
+*.pyc
+.pytest_cache/
 
-# Modeles generes
-model.joblib
-scaler.joblib
+# large data
+data/
+*.csv
+*.parquet
+
+# generated models
+models/
 *.joblib
 *.pkl
+*.h5
 
-# Tests
-.pytest_cache/
-.coverage
-htmlcov/
-
-# IDE / OS
-.idea/
-.vscode/
-.DS_Store
-
-# Secrets
+# sensitive config
 .env
-*.pem
-credentials.json
+*.env
+secrets*
+ngrok.yml
 
-# Prefect
+# prefect local files
 .prefect/
-
-# Logs / temp
-*.log
-tmp_clone/

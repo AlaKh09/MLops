@@ -1,4 +1,3 @@
-
 import argparse
 
 from model_pipeline import (
@@ -7,7 +6,7 @@ from model_pipeline import (
     evaluate_model,
     save_model,
     load_model,
-    predict
+    predict,
 )
 
 
@@ -66,4 +65,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
