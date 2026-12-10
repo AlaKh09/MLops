@@ -1,9 +1,15 @@
 import numpy as np
 import pytest
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.exceptions import NotFittedError
 
 from model_pipeline import (
-    evaluate_model, load_model, predict, prepare_data, save_model, train_model,
+    evaluate_model,
+    load_model,
+    predict,
+    prepare_data,
+    save_model,
+    train_model,
 )
 
 
@@ -17,14 +23,14 @@ def small_data():
 
 # prepare_data
 def test_prepare_data_normal():
-    X_train, X_test, y_train, y_test = prepare_data()
+    X_train, X_test, y_train, y_test = prepare_data(scaler_path=None)
     assert len(X_train) > 0 and len(X_test) > 0
     assert len(X_train) == len(y_train)
 
 
 def test_prepare_data_split_sizes():
-    X_train, X_test, _, _ = prepare_data()
-    assert len(X_train) > len(X_test)          # edge: train is the larger part
+    X_train, X_test, _, _ = prepare_data(scaler_path=None)
+    assert len(X_train) > len(X_test)  # edge: train is the larger part
 
 
 # train_model
@@ -35,7 +41,7 @@ def test_train_model_normal(small_data):
 
 
 def test_train_model_empty_data():
-    with pytest.raises(ValueError):            # edge: empty data
+    with pytest.raises(ValueError):  # edge: empty data
         train_model(np.empty((0, 4)), np.empty((0,)))
 
 
@@ -50,7 +56,7 @@ def test_save_and_load_model(tmp_path, small_data):
 
 
 def test_load_model_missing_file(tmp_path):
-    with pytest.raises(FileNotFoundError):     # edge: file does not exist
+    with pytest.raises(FileNotFoundError):  # edge: file does not exist
         load_model(str(tmp_path / "nope.joblib"))
 
 
@@ -65,23 +71,27 @@ def test_evaluate_model_normal(small_data):
 def test_evaluate_model_wrong_length(small_data):
     X, y = small_data
     model = train_model(X, y)
-    with pytest.raises(ValueError):            # edge: X and y sizes differ
+    with pytest.raises(ValueError):  # edge: X and y sizes differ
         evaluate_model(model, X, y[:5])
 
 
-def test_predict_normal():
-    _, X_test, _, _ = prepare_data()
-    result = predict(X_test)
-    assert len(result) == len(X_test)
+def test_predict_normal(tmp_path, monkeypatch, small_data):
+    X, y = small_data
+    model = train_model(X, y)
+    path = tmp_path / "model.joblib"
+    save_model(model, path)
+    monkeypatch.setattr("model_pipeline.load_model", lambda: load_model(path))
+    np.testing.assert_array_equal(predict(X), model.predict(X))
 
 
-def test_predict_wrong_features():
-    _, X_test, _, _ = prepare_data()
-    n_features = X_test.shape[1]
-    with pytest.raises(ValueError):   # edge: one column too many
-        predict(np.random.rand(3, n_features + 1))
+def test_predict_wrong_features(small_data):
+    X, y = small_data
+    model = train_model(X, y)
+    with pytest.raises(ValueError, match="features"):
+        predict(np.zeros((3, X.shape[1] + 1)), model=model)
 
 
-def test_predict_returns_something_for_untrained_input():
-    with pytest.raises(Exception):   # edge case: bad model
-        predict(None)
+def test_predict_rejects_untrained_model(small_data):
+    X, _ = small_data
+    with pytest.raises(NotFittedError):
+        predict(X, model=RandomForestClassifier())

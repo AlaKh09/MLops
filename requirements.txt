@@ -5,9 +5,9 @@ jupyter
 mlflow
 fastapi
 uvicorn
+ngrok
 joblib
 httpx
-uvicorn
 pytest
 bandit
 flake8

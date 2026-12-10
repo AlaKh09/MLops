@@ -3,7 +3,7 @@ import os
 import subprocess  # nosec B404
 import sys
 
-from prefect import flow, task
+from prefect import flow, get_run_logger, task
 
 # The 3 files the quality steps should look at (as the lab asks)
 CODE_FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py"]
@@ -14,33 +14,36 @@ MODEL_PATH = os.path.join(PROJECT_DIR, "model.joblib")
 
 def run_cmd(cmd):
     """Run a shell command and stop the task if it fails."""
-    print(f"$ {' '.join(cmd)}")
+    logger = get_run_logger()
+    command = " ".join(cmd)
+    logger.info("$ %s", command)
     # Commands are fixed in this file, no user input is used.
     result = subprocess.run(  # nosec B603
         cmd, cwd=PROJECT_DIR, capture_output=True, text=True
     )
-    print(result.stdout)
+    if result.stdout.strip():
+        logger.info("%s", result.stdout.rstrip())
     if result.returncode != 0:
-        print(result.stderr)
-        raise RuntimeError(f"Command failed: {' '.join(cmd)}")
+        raise RuntimeError(
+            f"Command failed (exit {result.returncode}): {command}\n"
+            f"{result.stderr.rstrip()}"
+        )
+    if result.stderr.strip():
+        logger.info("%s", result.stderr.rstrip())
 
 
 # ---------- Tasks ----------
 @task(name="Sync Git repo")
 def sync_repo():
-    """Clone the repo if missing, otherwise pull the latest code."""
-    if os.path.isdir(os.path.join(PROJECT_DIR, ".git")):
-        run_cmd(["git", "pull"])
-    else:
-        # Fixed git command with a fixed URL, no user input.
-        subprocess.run(  # nosec B603 B607
-            ["git", "clone", REPO_URL, PROJECT_DIR], check=True
-        )
+    """Update the existing checkout before running the pipeline."""
+    if not os.path.exists(os.path.join(PROJECT_DIR, ".git")):
+        raise RuntimeError(f"Run this flow from a Git checkout of {REPO_URL}.")
+    run_cmd(["git", "pull", "--ff-only"])
 
 
 @task(name="Install dependencies")
 def install_dependencies():
-    run_cmd([sys.executable, "-m", "pip", "install", "-r", "requirements.txt"])
+    run_cmd([sys.executable, "-m", "pip", "install", "-q", "-r", "requirements.txt"])
 
 
 @task(name="Format code")
@@ -64,48 +67,51 @@ def unit_tests():
 
 
 @task(name="Prepare data")
-def prepare_data_task():
-    from model_pipeline import prepare_data
+def prepare_data_task(*, save_scaler=False):
+    from main import prepare_data
+    from model_pipeline import SCALER_PATH
 
-    return prepare_data()
+    return prepare_data(scaler_path=SCALER_PATH if save_scaler else None)
 
 
 @task(name="Train model")
 def train_model_task(data):
-    from model_pipeline import train_model
+    from main import train_model
 
-    X_train, X_test, y_train, y_test = data
+    X_train, _, y_train, _ = data
     return train_model(X_train, y_train)
 
 
 @task(name="Save model")
 def save_model_task(model):
-    from model_pipeline import save_model
+    from main import save_model
 
     save_model(model, MODEL_PATH)
 
 
 @task(name="Load model")
 def load_model_task():
-    from model_pipeline import load_model
+    from main import load_model
 
     return load_model(MODEL_PATH)
 
 
-@task(name="Evaluate model")
+@task(name="Evaluate model", log_prints=True)
 def evaluate_model_task(model, data):
-    from model_pipeline import evaluate_model
+    from main import evaluate_model
 
-    X_train, X_test, y_train, y_test = data
+    _, X_test, _, y_test = data
     return evaluate_model(model, X_test, y_test)
 
 
 @task(name="Predict")
-def predict_task(data):
-    from model_pipeline import predict
+def predict_task(model, data):
+    from main import predict
 
-    X_train, X_test, y_train, y_test = data
-    return predict(X_test)
+    _, X_test, _, _ = data
+    predictions = predict(X_test, model=model)
+    get_run_logger().info("Generated %d predictions.", len(predictions))
+    return predictions
 
 
 @task(name="Clean files")
@@ -140,8 +146,7 @@ def install_flow():
     install_dependencies()
 
 
-@flow(name="code")
-def code_flow():
+def run_code_checks():
     install_dependencies()
     format_code()
     quality_code()
@@ -149,9 +154,14 @@ def code_flow():
     unit_tests()
 
 
+@flow(name="code")
+def code_flow():
+    run_code_checks()
+
+
 @flow(name="train")
 def train_flow():
-    data = prepare_data_task()
+    data = prepare_data_task(save_scaler=True)
     model = train_model_task(data)
     save_model_task(model)
 
@@ -166,7 +176,8 @@ def evaluate_flow():
 @flow(name="predict")
 def predict_flow():
     data = prepare_data_task()
-    return predict_task(data)
+    model = load_model_task()
+    return predict_task(model, data)
 
 
 @flow(name="clean")
@@ -177,15 +188,12 @@ def clean_flow():
 @flow(name="all")
 def all_flow():
     sync_repo()
-    install_dependencies()
-    format_code()
-    quality_code()
-    security_code()
-    unit_tests()
-    data = prepare_data_task()
+    run_code_checks()
+    data = prepare_data_task(save_scaler=True)
     model = train_model_task(data)
     save_model_task(model)
     evaluate_model_task(model, data)
+    predict_task(model, data)
 
 
 FLOWS = {

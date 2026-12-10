@@ -39,14 +39,13 @@ def main():
 
     # Evaluate model
     if args.evaluate:
-        x_train, x_test, y_train, y_test = prepare_data()
+        _, x_test, _, y_test = prepare_data(scaler_path=None)
         model = load_model()
         evaluate_model(model, x_test, y_test)
 
     # Make predictions
     if args.predict:
-        x_train, x_test, y_train, y_test = prepare_data()
-        model = load_model()
+        _, x_test, _, _ = prepare_data(scaler_path=None)
         preds = predict(x_test)
         print("First 10 predictions:", preds[:10])
 
