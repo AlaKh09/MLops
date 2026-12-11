@@ -12,6 +12,7 @@ from pipeline_prefect import (
     code_flow,
     evaluate_flow,
     install_flow,
+    mlflow_flow,
     predict_flow,
     train_flow,
 )
@@ -40,6 +41,7 @@ def serve_deployments():
             tags=["prediction", "mlops"],
         ),
         # manual only (no schedule)
+        mlflow_flow.to_deployment(name="mlflow-tracking", tags=["mlflow", "mlops"]),
         evaluate_flow.to_deployment(
             name="ml-pipeline-evaluate", tags=["evaluation", "mlops"]
         ),

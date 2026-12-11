@@ -1,0 +1,11 @@
+{
+  "CreditScore": 650,
+  "Gender": 0,
+  "Age": 40,
+  "Tenure": 5,
+  "Balance": 10000,
+  "NumOfProducts": 2,
+  "HasCrCard": 1,
+  "IsActiveMember": 1,
+  "EstimatedSalary": 60000
+}

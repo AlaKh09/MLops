@@ -27,3 +27,10 @@ ngrok.yml
 
 # prefect local files
 .prefect/
+
+# MLflow local files
+/mlflow.db
+/mlruns/
+/mlartifacts/
+/mlflow.log
+/mlflow.pid
